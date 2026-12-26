@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ n: Notification) {
         model.refreshApp(); model.refreshStats(); model.refreshDesks()
+        SettingsWindow.installMenu()
         buildPanels(); keys.start();
         let ws = NSWorkspace.shared.notificationCenter
         ws.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { _ in self.refreshDesks() }
@@ -95,6 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
     func showOldMenu() { OldMenu.set(visible: !builtHidden || !menuOpen.isEmpty) }
+    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows v: Bool) -> Bool { SettingsWindow.shared.show(); return false }
     func applicationWillTerminate(_ n: Notification) { OldMenu.set(visible: true) }
 
     /// Açılmış bir menü varsa fare aşağıda olsa da menü çubuğu kapanmaz.
@@ -121,6 +123,11 @@ if CommandLine.arguments.contains("--check") {
     var l = Level([10, 50, 80], slack: 3)
     let seen = [5, 11, 8, 6, 55, 48, 46, 95, 0].map { (x: Double) -> Int in l.update(x); return l.value }
     precondition(seen == [0, 1, 1, 0, 2, 2, 1, 3, 0], "renk basamakları bozuk: \(seen)")
+    for (t, ok) in [("youtube.com", true), (" https://a.b/c?d=1 ", true), ("http://localhost:3000", true), ("", false),
+                    ("merhaba", false), ("file:///etc/hosts", false), ("javascript:alert(1)", false), ("iki kelime.com", false)] {
+        precondition((Shortcut.webURL(t) != nil) == ok, "adres denetimi: \(t)")
+    }
+    for i in Shortcut.icons + Item.allCases.map(\.icon) { precondition(NSImage(systemSymbolName: i, accessibilityDescription: nil) != nil, "simge yok: \(i)") }
     let c = CPU(); _ = c.read(); Thread.sleep(forTimeInterval: 0.5)
     print("işlemci", c.read() as Any, "| ses", Sound.read() as Any, "| wifi", Wifi.connected(), "| pil", Battery.read() as Any)
     for s in NSScreen.screens { print("ekran", s.localizedName, s.frame, "kullanılabilir", s.visibleFrame, "çentik", s.safeAreaInsets.top, s.uuid ?? "-") }
@@ -182,6 +189,42 @@ if CommandLine.arguments.contains("--test-keys") {   // çalışan Barbar'a Cont
     let far = ids.first == first ? ids.last! : ids.first!
     pick(far, cancel: true)
     for t in [ids[0], ids[min(1, ids.count - 1)], ids[0], ids.last!, ids[0], first] where t != now() { pick(t) }
+    exit(0)
+}
+if CommandLine.arguments.contains("--test-panel") {   // açık ayarlar panelinde ekler, gizler, siler; sonunda eski hâline döner
+    setbuf(stdout, nil)
+    guard AXIsProcessTrusted(), let pid = NSRunningApplication.runningApplications(withBundleIdentifier: "local.barbar")
+        .map(\.processIdentifier).first(where: { $0 != getpid() }) else { print("izin ya da çalışan Barbar yok"); exit(1) }
+    func get(_ e: AXUIElement, _ k: String) -> Any? { var v: CFTypeRef?; AXUIElementCopyAttributeValue(e, k as CFString, &v); return v }
+    func all(_ e: AXUIElement) -> [AXUIElement] { [e] + (get(e, kAXChildrenAttribute) as? [AXUIElement] ?? []).flatMap(all) }
+    func words(_ e: AXUIElement) -> [String] {
+        let own = [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute, kAXPlaceholderValueAttribute].compactMap { get(e, $0) as? String }
+        let label = get(e, kAXTitleUIElementAttribute).map { get($0 as! AXUIElement, kAXValueAttribute) as? String } ?? nil
+        return own + [label].compactMap { $0 }
+    }
+    let root = AXUIElementCreateApplication(pid)
+    func find(_ text: String, _ role: String? = nil) -> AXUIElement? {
+        (get(root, kAXWindowsAttribute) as? [AXUIElement] ?? []).flatMap(all).first {
+            (role == nil || get($0, kAXRoleAttribute) as? String == role) && words($0).contains { $0.hasPrefix(text) } }
+    }
+    func press(_ t: String, _ role: String) { if let e = find(t, role) { AXUIElementPerformAction(e, kAXPressAction as CFString) } else { print("bulunamadı:", t) }; usleep(500_000) }
+    func write(_ t: String) { if let e = find("youtube.com", "AXTextField") { AXUIElementSetAttributeValue(e, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+        AXUIElementSetAttributeValue(e, kAXValueAttribute as CFString, t as CFString) } else { print("adres kutusu yok") }; usleep(400_000) }
+    func saved() -> [Shortcut] { CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
+        return (CFPreferencesCopyAppValue("shortcuts" as CFString, kCFPreferencesCurrentApplication) as? Data).flatMap { try? JSONDecoder().decode([Shortcut].self, from: $0) } ?? [] }
+    func hidden() -> [String] { CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
+        return CFPreferencesCopyAppValue("hidden" as CFString, kCFPreferencesCurrentApplication) as? [String] ?? [] }
+    func check(_ t: String, _ ok: Bool) { print(ok ? "TAMAM " : "OLMADI", t) }
+    let before = saved()
+    press("Kısayol ekle", "AXButton"); write("kelime"); press("Ekle", "AXButton")
+    check("yanlış adres uyarısı", find("Geçerli bir adres") != nil && saved() == before)
+    write("youtube.com/feed"); press("Ekle", "AXButton")
+    check("site eklendi", saved().count == before.count + 1 && saved().last?.url.absoluteString == "https://youtube.com/feed")
+    print("eklendi"); sleep(2)
+    let was = hidden()
+    press("Ses", "AXCheckBox"); check("ses gizlendi", hidden().contains("volume") != was.contains("volume"))
+    press("Ses", "AXCheckBox"); check("ses geri geldi", Set(hidden()) == Set(was))
+    press("youtube.com kısayolunu sil", "AXButton"); check("silindi, eski hâli", saved() == before)
     exit(0)
 }
 let app = NSApplication.shared

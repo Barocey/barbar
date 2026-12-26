@@ -5,7 +5,7 @@ cd "${0:A:h}"
 APP=build/Barbar.app
 mkdir -p $APP/Contents/MacOS
 clang -O2 -Wall -c smc.c -o build/smc.o
-swiftc -O -swift-version 5 -import-objc-header smc.h main.swift System.swift Bar.swift Keys.swift build/smc.o -framework IOKit -o $APP/Contents/MacOS/Barbar
+swiftc -O -swift-version 5 -import-objc-header smc.h main.swift System.swift Bar.swift Keys.swift Settings.swift build/smc.o -framework IOKit -o $APP/Contents/MacOS/Barbar
 cat > $APP/Contents/Info.plist <<'P'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

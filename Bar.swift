@@ -88,17 +88,8 @@ struct Pill<Content: View>: View {
     }
 }
 
-/// İsteğe bağlı kişisel site kısayolu; koda değil Mac'teki ayara yazılır (README'ye bak).
-struct Shortcut {
-    let icon, name: String; let url: URL
-    static let saved: Shortcut? = {
-        guard let a = UserDefaults.standard.stringArray(forKey: "shortcut"), a.count == 3,
-              let u = URL(string: a[2]), u.scheme == "https" || u.scheme == "http" else { return nil }
-        return Shortcut(icon: a[0], name: a[1], url: u)
-    }()
-}
-
 struct BarView: View {
+    @ObservedObject var settings = Settings.shared
     @ObservedObject var model: Model
     let display: String
     let sideWidth: CGFloat   // çentiğin bir yanında kalan yer
@@ -106,13 +97,13 @@ struct BarView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            HStack(spacing: 6) { desksPill; appPill }.background(measure(0)).frame(width: sideWidth, alignment: .leading)
+            HStack(spacing: 6) { desksPill; if settings.shows(.app) { appPill } }.background(measure(0)).frame(width: sideWidth, alignment: .leading)
             Spacer(minLength: 0)
             HStack(spacing: 6) { stats }.background(measure(1)).frame(width: sideWidth, alignment: .trailing)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .environment(\.colorScheme, .dark)
-        .contextMenu { Button("Barbar'ı kapat") { NSApp.terminate(nil) } }
+        .contextMenu { Button("Ayarlar…") { SettingsWindow.shared.show() }; Divider(); Button("Barbar'ı kapat") { NSApp.terminate(nil) } }
     }
 
     private func measure(_ side: Int) -> some View {
@@ -165,22 +156,27 @@ struct BarView: View {
     private static let cpuColors: [Color] = [Style.text, .green, .orange, .red]
 
     @ViewBuilder private var stats: some View {
-        if let s = Shortcut.saved { link(s.icon, nil, s.name) { NSWorkspace.shared.open(s.url) } }
-        if model.hasHeat {
+        ForEach(settings.shortcuts) { s in
+            Button { NSWorkspace.shared.open(s.url) } label: { Pill { ShortcutIcon(shortcut: s) } }
+                .buttonStyle(.plain).fixedSize().accessibilityLabel(s.name)
+        }
+        if model.hasHeat, settings.shows(.heat) {
             let h = model.heat.value
             link(["thermometer.low", "thermometer.medium", "thermometer.high", "thermometer.high"][h], nil, "Sıcaklık") { open(app: "local.fanpaneli", or: "com.apple.ActivityMonitor") }
                 .environment(\.pillColor, Self.heatColors[h])
         }
-        link("cpu", nil, "İşlemci") { open(app: "com.apple.ActivityMonitor") }
-            .environment(\.pillColor, Self.cpuColors[model.cpu.value])
-        if let v = model.volume {
-            link(v == 0 ? "speaker.slash.fill" : v < 50 ? "speaker.wave.1.fill" : "speaker.wave.2.fill", "%\(v)", "Ses") { settings("com.apple.Sound-Settings.extension") }
+        if settings.shows(.cpu) {
+            link("cpu", nil, "İşlemci") { open(app: "com.apple.ActivityMonitor") }
+                .environment(\.pillColor, Self.cpuColors[model.cpu.value])
         }
-        link(model.wifi ? "wifi" : "wifi.slash", nil, "Wi-Fi") { settings("com.apple.wifi-settings-extension") }
-        if let b = model.battery {
-            link(b.plugged ? "battery.100percent.bolt" : "battery.\(min(100, (b.percent + 12) / 25 * 25))percent", "%\(b.percent)", "Pil") { settings("com.apple.Battery-Settings.extension") }
+        if let v = model.volume, settings.shows(.volume) {
+            link(v == 0 ? "speaker.slash.fill" : v < 50 ? "speaker.wave.1.fill" : "speaker.wave.2.fill", "%\(v)", "Ses") { system("com.apple.Sound-Settings.extension") }
         }
-        link(nil, model.time, "Saat") { open(app: "com.apple.iCal") }
+        if settings.shows(.wifi) { link(model.wifi ? "wifi" : "wifi.slash", nil, "Wi-Fi") { system("com.apple.wifi-settings-extension") } }
+        if let b = model.battery, settings.shows(.battery) {
+            link(b.plugged ? "battery.100percent.bolt" : "battery.\(min(100, (b.percent + 12) / 25 * 25))percent", "%\(b.percent)", "Pil") { system("com.apple.Battery-Settings.extension") }
+        }
+        if settings.shows(.clock) { link(nil, model.time, "Saat") { open(app: "com.apple.iCal") } }
     }
 
     private func link(_ icon: String?, _ text: String?, _ name: String, _ action: @escaping () -> Void) -> some View {
@@ -189,7 +185,7 @@ struct BarView: View {
         }
         .buttonStyle(.plain).fixedSize().accessibilityLabel("\(name) \(text ?? "")")
     }
-    private func settings(_ id: String) { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:\(id)")!) }
+    private func system(_ id: String) { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:\(id)")!) }
     private func open(app id: String, or other: String? = nil) {
         let ws = NSWorkspace.shared
         guard let u = ws.urlForApplication(withBundleIdentifier: id) ?? other.flatMap(ws.urlForApplication(withBundleIdentifier:)) else { return }
