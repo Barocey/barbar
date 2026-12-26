@@ -215,16 +215,16 @@ if CommandLine.arguments.contains("--test-panel") {   // açık ayarlar panelind
     func hidden() -> [String] { CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
         return CFPreferencesCopyAppValue("hidden" as CFString, kCFPreferencesCurrentApplication) as? [String] ?? [] }
     func check(_ t: String, _ ok: Bool) { print(ok ? "TAMAM " : "OLMADI", t) }
-    let before = saved()
-    press("Kısayol ekle", "AXButton"); write("kelime"); press("Ekle", "AXButton")
-    check("yanlış adres uyarısı", find("Geçerli bir adres") != nil && saved() == before)
-    write("youtube.com/feed"); press("Ekle", "AXButton")
+    print("dil:", t("Türkçe", "English")); let before = saved()
+    press(t("Kısayol ekle", "Add shortcut"), "AXButton"); write("kelime"); press(t("Ekle", "Add"), "AXButton")
+    check("yanlış adres uyarısı", find(t("Geçerli bir adres", "Enter a valid address")) != nil && saved() == before)
+    write("youtube.com/feed"); press(t("Ekle", "Add"), "AXButton")
     check("site eklendi", saved().count == before.count + 1 && saved().last?.url.absoluteString == "https://youtube.com/feed")
     print("eklendi"); sleep(2)
     let was = hidden()
-    press("Ses", "AXCheckBox"); check("ses gizlendi", hidden().contains("volume") != was.contains("volume"))
-    press("Ses", "AXCheckBox"); check("ses geri geldi", Set(hidden()) == Set(was))
-    press("youtube.com kısayolunu sil", "AXButton"); check("silindi, eski hâli", saved() == before)
+    press(Item.volume.title, "AXCheckBox"); check("ses gizlendi", hidden().contains("volume") != was.contains("volume"))
+    press(Item.volume.title, "AXCheckBox"); check("ses geri geldi", Set(hidden()) == Set(was))
+    press(t("youtube.com kısayolunu sil", "Delete youtube.com"), "AXButton"); check("silindi, eski hâli", saved() == before)
     exit(0)
 }
 let app = NSApplication.shared

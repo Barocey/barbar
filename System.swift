@@ -31,7 +31,7 @@ enum Spaces {
                 let tiles = (s["TileLayoutManager"] as? [String: Any])?["TileSpaces"] as? [[String: Any]] ?? []
                 return Desk(id: id, isFullscreen: (s["type"] as? Int ?? 0) != 0,
                             pid: pid_t(tiles.first?["pid"] as? Int ?? s["pid"] as? Int ?? 0),
-                            name: tiles.compactMap { $0["appName"] as? String }.joined(separator: " ve "))
+                            name: tiles.compactMap { $0["appName"] as? String }.joined(separator: t(" ve ", " and ")))
             }
             out[key] = DisplayDesks(all: all, current: (d["Current Space"] as? [String: Any])?["ManagedSpaceID"] as? Int ?? 0)
         }

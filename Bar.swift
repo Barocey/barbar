@@ -103,7 +103,7 @@ struct BarView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .environment(\.colorScheme, .dark)
-        .contextMenu { Button("Ayarlar…") { SettingsWindow.shared.show() }; Divider(); Button("Barbar'ı kapat") { NSApp.terminate(nil) } }
+        .contextMenu { Button(t("Ayarlar…", "Settings…")) { SettingsWindow.shared.show() }; Divider(); Button(t("Barbar'ı kapat", "Quit Barbar")) { NSApp.terminate(nil) } }
     }
 
     private func measure(_ side: Int) -> some View {
@@ -139,7 +139,7 @@ struct BarView: View {
                             } }
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).accessibilityLabel(desk.isFullscreen ? "Tam ekran \(desk.name)" : "Masaüstü \(number)")
+                    .buttonStyle(.plain).accessibilityLabel(desk.isFullscreen ? t("Tam ekran \(desk.name)", "Full screen \(desk.name)") : t("Masaüstü \(number)", "Desktop \(number)"))
                 }
             }
         }
@@ -162,21 +162,21 @@ struct BarView: View {
         }
         if model.hasHeat, settings.shows(.heat) {
             let h = model.heat.value
-            link(["thermometer.low", "thermometer.medium", "thermometer.high", "thermometer.high"][h], nil, "Sıcaklık") { open(app: "local.fanpaneli", or: "com.apple.ActivityMonitor") }
+            link(["thermometer.low", "thermometer.medium", "thermometer.high", "thermometer.high"][h], nil, Item.heat.title) { open(app: "local.fanpaneli", or: "com.apple.ActivityMonitor") }
                 .environment(\.pillColor, Self.heatColors[h])
         }
         if settings.shows(.cpu) {
-            link("cpu", nil, "İşlemci") { open(app: "com.apple.ActivityMonitor") }
+            link("cpu", nil, Item.cpu.title) { open(app: "com.apple.ActivityMonitor") }
                 .environment(\.pillColor, Self.cpuColors[model.cpu.value])
         }
         if let v = model.volume, settings.shows(.volume) {
-            link(v == 0 ? "speaker.slash.fill" : v < 50 ? "speaker.wave.1.fill" : "speaker.wave.2.fill", "%\(v)", "Ses") { system("com.apple.Sound-Settings.extension") }
+            link(v == 0 ? "speaker.slash.fill" : v < 50 ? "speaker.wave.1.fill" : "speaker.wave.2.fill", percent(v), Item.volume.title) { system("com.apple.Sound-Settings.extension") }
         }
         if settings.shows(.wifi) { link(model.wifi ? "wifi" : "wifi.slash", nil, "Wi-Fi") { system("com.apple.wifi-settings-extension") } }
         if let b = model.battery, settings.shows(.battery) {
-            link(b.plugged ? "battery.100percent.bolt" : "battery.\(min(100, (b.percent + 12) / 25 * 25))percent", "%\(b.percent)", "Pil") { system("com.apple.Battery-Settings.extension") }
+            link(b.plugged ? "battery.100percent.bolt" : "battery.\(min(100, (b.percent + 12) / 25 * 25))percent", percent(b.percent), Item.battery.title) { system("com.apple.Battery-Settings.extension") }
         }
-        if settings.shows(.clock) { link(nil, model.time, "Saat") { open(app: "com.apple.iCal") } }
+        if settings.shows(.clock) { link(nil, model.time, Item.clock.title) { open(app: "com.apple.iCal") } }
     }
 
     private func link(_ icon: String?, _ text: String?, _ name: String, _ action: @escaping () -> Void) -> some View {
@@ -185,6 +185,7 @@ struct BarView: View {
         }
         .buttonStyle(.plain).fixedSize().accessibilityLabel("\(name) \(text ?? "")")
     }
+    private func percent(_ n: Int) -> String { t("%\(n)", "\(n)%") }
     private func system(_ id: String) { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:\(id)")!) }
     private func open(app id: String, or other: String? = nil) {
         let ws = NSWorkspace.shared

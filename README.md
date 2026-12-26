@@ -38,13 +38,13 @@ cd barbar
 
 ## Settings
 
-Right-click any pill and choose **Ayarlar…** (Settings), or open Barbar again while it is running.
+Right-click any pill and choose **Settings…**, or open Barbar again while it is running.
 
 ![Settings](docs/settings.png)
 
-- **Kısayollarım** (My shortcuts): add up to six websites or apps to the bar
-- **Çubukta görünsün** (Show in bar): turn individual pills on or off
-- **Genel** (General): start at login, permission status, quit
+- **My shortcuts**: add up to six websites or apps to the bar
+- **Show in bar**: turn individual pills on or off
+- **General**: language (English or Turkish), start at login, permission status, quit
 
 ## Good to know
 
@@ -52,7 +52,7 @@ Right-click any pill and choose **Ayarlar…** (Settings), or open Barbar again 
 - Reading the desktop list and hiding the old menu bar use undocumented macOS functions, so a macOS update may break them.
 - If you build it yourself, macOS may ask for the Accessibility permission again after each build. To avoid that, create a self-signed code signing certificate and put its name in a file called `.signing`.
 - Barbar makes no network requests and never records what you type.
-- Labels and code comments are in Turkish. Colors and sizes are in `Style` in `Bar.swift`.
+- Barbar is in Turkish when your Mac's first language is Turkish, otherwise in English. Code comments are in Turkish. Colors and sizes are in `Style` in `Bar.swift`.
 
 ---
 
@@ -79,7 +79,7 @@ macOS 14 ya da üstü gerekir.
 **Güncelleme:** Barbar'ı kapat, yenisiyle değiştirip aç. Masaüstü geçişi çalışmazsa Barbar'ı Erişilebilirlik listesinden silip yeniden izin ver.
 **Kaldırma:** Ayarlardan "Mac açılınca başlat"ı kapat, Barbar'dan çık, Çöp Sepeti'ne taşı ve menü çubuğu ayarını eski hâline getir.
 
-**Ayarlar:** Bir kutucuğa sağ tıklayıp **Ayarlar…**'ı seç.
+**Ayarlar:** Bir kutucuğa sağ tıklayıp **Ayarlar…**'ı seç. Barbar İngilizce açılırsa menüde **Settings…** yazar; dili oradaki **Language** bölümünden Türkçe yapabilirsin.
 
 **Bilmen gerekenler:** Yalnızca çentikli bir MacBook Pro'da (M2 Pro, macOS 14.5) denendi. Masaüstü listesi ve eski menünün gizlenmesi Apple'ın belgelemediği işlevlere dayanır, bir macOS güncellemesiyle bozulabilir. Barbar internete bağlanmaz, yazdıklarını kaydetmez.
 
