@@ -12,7 +12,7 @@ A small, clean top bar for macOS. No dependencies, just a few Swift files.
 - Active app, volume, Wi-Fi, battery and clock; click one to open its settings or app
 - Temperature and CPU as colors instead of jumping numbers
 - Sits beside the notch, also in full-screen apps; set to hide during full-screen video and games
-- Settings panel: add your own website and app shortcuts, hide pills you don't need
+- Settings panel: add your own website and app shortcuts, hide pills you don't need, choose a color
 
 ## Install
 
@@ -44,6 +44,7 @@ Right-click any pill and choose **Settings…**, or open Barbar again while it i
 
 - **My shortcuts**: add up to six websites or apps to the bar
 - **Show in bar**: turn individual pills on or off
+- **Color**: pick a preset or your own marker color
 - **General**: language (English or Turkish), start at login, permission status, quit
 
 ## Good to know
@@ -52,7 +53,7 @@ Right-click any pill and choose **Settings…**, or open Barbar again while it i
 - Reading the desktop list and hiding the old menu bar use undocumented macOS functions, so a macOS update may break them.
 - If you build it yourself, macOS may ask for the Accessibility permission again after each build. To avoid that, create a self-signed code signing certificate and put its name in a file called `.signing`.
 - Barbar makes no network requests and never records what you type.
-- Barbar is in Turkish when your Mac's first language is Turkish, otherwise in English. Code comments are in Turkish. Colors and sizes are in `Style` in `Bar.swift`.
+- Barbar is in Turkish when your Mac's first language is Turkish, otherwise in English. Code comments are in Turkish. Other colors and sizes are in `Style` in `Bar.swift`.
 
 ---
 
@@ -64,7 +65,7 @@ macOS için küçük ve sade bir üst çubuk. Ek bir program gerektirmez.
 - <kbd>Control</kbd> basılıyken <kbd>←</kbd> <kbd>→</kbd> işareti gezdirir, bırakınca gidilir, <kbd>Esc</kbd> vazgeçirir
 - Açık uygulama, ses, Wi-Fi, pil ve saat; tıklayınca ilgili ayar ya da uygulama açılır
 - Sıcaklık ve işlemci, oynayan sayılar yerine renkle gösterilir
-- Ayarlar paneli: kendi site ve uygulama kısayollarını ekle, istemediğin kutucukları gizle
+- Ayarlar paneli: kendi site ve uygulama kısayollarını ekle, istemediğin kutucukları gizle, rengini seç
 - Çentiğin yanında durur, tam ekran uygulamalarda da görünür; tam ekran video ve oyunda gizlenecek şekilde ayarlıdır
 
 ### Kurulum

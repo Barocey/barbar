@@ -127,6 +127,12 @@ if CommandLine.arguments.contains("--check") {
                     ("merhaba", false), ("file:///etc/hosts", false), ("javascript:alert(1)", false), ("iki kelime.com", false)] {
         precondition((Shortcut.webURL(t) != nil) == ok, "adres denetimi: \(t)")
     }
+    for h in RGB.presets.map(\.rgb.hex) + ["000000", "FFFFFF", "777777", "FF0000", "0000FF", "00FF00", "808000"] {
+        let c = RGB(hex: h)!
+        precondition(c.hex == h && RGB(c.color)?.hex == h, "renk dönüşümü: \(h)")
+        precondition(c.contrast(c.ink) >= 4.5, "yazı okunmuyor: \(h)")
+    }
+    precondition(RGB(hex: "mavi") == nil && RGB(hex: "12345") == nil)
     for i in Shortcut.icons + Item.allCases.map(\.icon) { precondition(NSImage(systemSymbolName: i, accessibilityDescription: nil) != nil, "simge yok: \(i)") }
     let c = CPU(); _ = c.read(); Thread.sleep(forTimeInterval: 0.5)
     print("işlemci", c.read() as Any, "| ses", Sound.read() as Any, "| wifi", Wifi.connected(), "| pil", Battery.read() as Any)
@@ -221,6 +227,11 @@ if CommandLine.arguments.contains("--test-panel") {   // açık ayarlar panelind
     write("youtube.com/feed"); press(t("Ekle", "Add"), "AXButton")
     check("site eklendi", saved().count == before.count + 1 && saved().last?.url.absoluteString == "https://youtube.com/feed")
     print("eklendi"); sleep(2)
+    func color() -> String { CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
+        return CFPreferencesCopyAppValue("accent" as CFString, kCFPreferencesCurrentApplication) as? String ?? RGB.standard.hex }
+    let old = color()
+    for p in RGB.presets { press(p.name, "AXButton"); check("renk: " + p.name, color() == p.rgb.hex) }
+    if let p = RGB.presets.first(where: { $0.rgb.hex == old }) { press(p.name, "AXButton"); check("renk eski hâli", color() == old) }
     let was = hidden()
     press(Item.volume.title, "AXCheckBox"); check("ses gizlendi", hidden().contains("volume") != was.contains("volume"))
     press(Item.volume.title, "AXCheckBox"); check("ses geri geldi", Set(hidden()) == Set(was))

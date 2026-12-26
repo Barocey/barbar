@@ -5,8 +5,8 @@ enum Style {
     static let pill = Color(red: 0.173, green: 0.173, blue: 0.173)
     static let text = Color(red: 0.933, green: 0.929, blue: 0.996)
     static let dim = Color(red: 0.75, green: 0.75, blue: 0.75)
-    static let accent = Color(red: 0.686, green: 0.663, blue: 0.925)
-    static let onAccent = Color(red: 0.149, green: 0.129, blue: 0.361)
+    static var accent: Color { Settings.shared.accent.color }        // panelden seçilir
+    static var onAccent: Color { Settings.shared.accent.ink.color }
     static let pillHeight: CGFloat = 24
     static let barHeight: CGFloat = 32
 }

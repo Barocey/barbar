@@ -5,6 +5,38 @@ import ServiceManagement
 /// Türkçe ve İngilizce metin yan yana; seçili dile göre biri döner.
 func t(_ tr: String, _ en: String) -> String { Settings.shared.turkish ? tr : en }
 
+/// Kaydedilebilen renk; "AFA9EC" gibi yazılır.
+struct RGB: Equatable {
+    var r, g, b: Double
+    init(_ r: Double, _ g: Double, _ b: Double) { self.r = r; self.g = g; self.b = b }
+    init?(hex: String) {
+        guard hex.count == 6, let n = UInt32(hex, radix: 16) else { return nil }
+        self.init(Double(n >> 16 & 255) / 255, Double(n >> 8 & 255) / 255, Double(n & 255) / 255)
+    }
+    init?(_ c: Color) {
+        guard let n = NSColor(c).usingColorSpace(.sRGB) else { return nil }
+        func clamp(_ x: CGFloat) -> Double { min(max(Double(x), 0), 1) }
+        self.init(clamp(n.redComponent), clamp(n.greenComponent), clamp(n.blueComponent))
+    }
+    var hex: String { String(format: "%02X%02X%02X", Int((r * 255).rounded()), Int((g * 255).rounded()), Int((b * 255).rounded())) }
+    var color: Color { Color(.sRGB, red: r, green: g, blue: b) }
+
+    private var luminance: Double {
+        func lin(_ x: Double) -> Double { x <= 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4) }
+        return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+    }
+    func contrast(_ o: RGB) -> Double { (max(luminance, o.luminance) + 0.05) / (min(luminance, o.luminance) + 0.05) }
+    /// Bu rengin üstünde okunan yazı rengi: önce aynı rengin koyusu, olmazsa siyah ya da beyaz.
+    var ink: RGB { [RGB(r * 0.25, g * 0.25, b * 0.35), RGB(0, 0, 0), RGB(1, 1, 1)].first { contrast($0) >= 4.5 } ?? RGB(1, 1, 1) }
+
+    static let standard = RGB(hex: "AFA9EC")!
+    static var presets: [(name: String, rgb: RGB)] {
+        [(t("Mor", "Purple"), "AFA9EC"), (t("Mavi", "Blue"), "85B7EB"), (t("Turkuaz", "Teal"), "5DCAA5"), (t("Yeşil", "Green"), "97C459"),
+         (t("Sarı", "Yellow"), "FAC775"), (t("Turuncu", "Orange"), "F0997B"), (t("Pembe", "Pink"), "ED93B1"), (t("Gri", "Gray"), "D1D1D1")]
+            .map { ($0.0, RGB(hex: $0.1)!) }
+    }
+}
+
 enum Language: String, CaseIterable { case auto, tr, en }
 
 enum Item: String, CaseIterable, Identifiable {
@@ -51,11 +83,13 @@ final class Settings: ObservableObject {
     @Published var hidden: Set<String> { didSet { store.set(Array(hidden), forKey: "hidden") } }
     @Published var shortcuts: [Shortcut] { didSet { store.set(try? JSONEncoder().encode(shortcuts), forKey: "shortcuts") } }
 
+    @Published var accent: RGB { didSet { store.set(accent.hex, forKey: "accent") } }
     @Published var language: Language { didSet { store.set(language.rawValue, forKey: "language") } }
     /// Otomatikte Mac'in dili Türkçeyse Türkçe, değilse İngilizce.
     var turkish: Bool { language == .auto ? Locale.preferredLanguages.first?.hasPrefix("tr") ?? false : language == .tr }
 
     private init() {
+        accent = store.string(forKey: "accent").flatMap { RGB(hex: $0) } ?? .standard
         language = store.string(forKey: "language").flatMap(Language.init) ?? .auto
         hidden = Set(store.stringArray(forKey: "hidden") ?? [])
         shortcuts = store.data(forKey: "shortcuts").flatMap { try? JSONDecoder().decode([Shortcut].self, from: $0) } ?? []
@@ -117,6 +151,23 @@ struct SettingsView: View {
                         .accessibilityLabel(i.title)
                 }
             }
+            Section(t("Renk", "Color")) {
+                HStack(spacing: 10) {
+                    ForEach(RGB.presets, id: \.rgb.hex) { p in
+                        Button { settings.accent = p.rgb } label: {
+                            Circle().fill(p.rgb.color).frame(width: 24, height: 24)
+                                .overlay { if settings.accent == p.rgb {
+                                    Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(p.rgb.ink.color)
+                                } }
+                        }
+                        .buttonStyle(.plain).accessibilityLabel(p.name)
+                        .accessibilityAddTraits(settings.accent == p.rgb ? .isSelected : [])
+                    }
+                }
+                ColorPicker(t("Kendi rengim", "Custom color"), selection: Binding { settings.accent.color } set: { c in
+                    if let c = RGB(c) { settings.accent = c }
+                }, supportsOpacity: false)
+            }
             Section(t("Genel", "General")) {
                 Picker(t("Dil", "Language"), selection: $settings.language) {
                     Text(t("Otomatik", "Automatic")).tag(Language.auto); Text("Türkçe").tag(Language.tr); Text("English").tag(Language.en)
@@ -133,7 +184,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 440, height: 660)
+        .frame(width: 440, height: 720)
         .onChange(of: settings.language, initial: true) { SettingsWindow.shared.retitle() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             trusted = AXIsProcessTrusted(); atLogin = SMAppService.mainApp.status == .enabled
@@ -226,6 +277,7 @@ final class SettingsWindow {
             return w
         }()
         retitle()
+        NSColorPanel.shared.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         NSApp.activate(ignoringOtherApps: true)
         w.makeKeyAndOrderFront(nil)
     }

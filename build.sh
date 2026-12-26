@@ -4,7 +4,7 @@
 #   ./build.sh release   paylaşmak için: dist/Barbar.zip (Apple silicon + Intel)
 set -e
 cd "${0:A:h}"
-VERSION=1.1
+VERSION=1.2
 OUT=build; ARCHS=($(uname -m))
 [[ $1 == release ]] && { OUT=dist; ARCHS=(arm64 x86_64) }
 APP=$OUT/Barbar.app
