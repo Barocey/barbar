@@ -1,6 +1,7 @@
 // Barbar: Mac için kişisel üst çubuk.
 import AppKit
 import SwiftUI
+import Combine
 import ServiceManagement
 
 final class BarHost: NSHostingView<BarView> {
@@ -14,12 +15,14 @@ final class BarPanel: NSPanel {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = Model()
+    var shown: AnyCancellable?
     var panels: [(display: String, notch: Bool, panel: NSPanel)] = []
     lazy var keys = KeyPicker(model: model) { [unowned self] in updateVisibility() }
 
     func applicationDidFinishLaunching(_ n: Notification) {
         model.refreshApp(); model.refreshStats(); model.refreshDesks()
         SettingsWindow.installMenu()
+        shown = Settings.shared.$hidden.dropFirst().sink { _ in self.model.readAllSoon() }
         buildPanels(); keys.start();
         let ws = NSWorkspace.shared.notificationCenter
         ws.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { _ in self.refreshDesks() }
@@ -27,11 +30,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
             self.model.refreshDesks(); self.buildPanels()
         }
-        let t = Timer(timeInterval: 1, repeats: true) { _ in self.model.refreshStats(); self.refreshDesks(); self.keys.start() }
+        var n = 0
+        let t = Timer(timeInterval: 1, repeats: true) { _ in
+            self.model.refreshStats()
+            n += 1   // geçişler zaten anında bildirilir; bu, yeni eklenen masaüstü ve açılan video için
+            if n % 3 == 0 { self.refreshDesks(); self.keys.start() }
+        }
         t.tolerance = 0.2
         RunLoop.main.add(t, forMode: .common)
-        let m = Timer(timeInterval: 0.1, repeats: true) { _ in self.yieldToMenu() }
-        m.tolerance = 0.03
+        let m = Timer(timeInterval: 0.2, repeats: true) { _ in self.yieldToMenu() }
+        m.tolerance = 0.05
         RunLoop.main.add(m, forMode: .common)
     }
 
@@ -81,6 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func yieldToMenu() {
         let mouse = NSEvent.mouseLocation
         for s in NSScreen.screens {
+            if menuOpen.isEmpty, waiting.isEmpty, abs(s.frame.maxY - mouse.y) > 40 { continue }   // fare yukarıda değil, iş yok
             guard let id = s.uuid else { continue }
             let here = s.frame.insetBy(dx: 0, dy: -1).contains(mouse), depth = s.frame.maxY - mouse.y
             if menuOpen.contains(id) {
@@ -91,8 +100,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let reach: CGFloat = model.desks(for: id).inFullscreen ? 37 : 1.5
             let w = model.widths[id] ?? [:], x = mouse.x - s.frame.minX
             let onPills = x < 14 + (w[0] ?? 0) || x > s.frame.width - 14 - (w[1] ?? 0)
-            waiting[id] = here && depth <= reach && !onPills ? (waiting[id] ?? 0) + 1 : 0
-            if waiting[id]! >= 4 { menuOpen.insert(id); showOldMenu(); updateVisibility() }
+            waiting[id] = here && depth <= reach && !onPills ? (waiting[id] ?? 0) + 1 : nil
+            if waiting[id] ?? 0 >= 3 { waiting[id] = nil; menuOpen.insert(id); showOldMenu(); updateVisibility() }
         }
     }
     func showOldMenu() { OldMenu.set(visible: !builtHidden || !menuOpen.isEmpty) }
@@ -180,8 +189,10 @@ if CommandLine.arguments.contains("--test-keys") {   // çalışan Barbar'a Cont
     func now() -> Int { Spaces.desks(Spaces.read(), display)?.current ?? 0 }
     setbuf(stdout, nil)
     guard AXIsProcessTrusted() else { print("izin yok"); exit(1) }
-    let ids = Spaces.desks(Spaces.read(), display)?.all.map(\.id) ?? [], first = now()
+    func order() -> [Int] { Spaces.desks(Spaces.read(), display)?.all.map(\.id) ?? [] }
+    let ids = order(), first = now()
     func pick(_ target: Int, cancel: Bool = false) {
+        let ids = order()   // Mac son kullanılana göre sırayı değiştirebilir, her seferinde yeniden oku
         let from = now(), n = ids.firstIndex(of: target)! - ids.firstIndex(of: from)!
         key(59, true, ctrl: true)
         for _ in 0..<abs(n) { key(n > 0 ? 124 : 123, true, ctrl: true); key(n > 0 ? 124 : 123, false, ctrl: true) }

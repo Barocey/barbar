@@ -200,14 +200,15 @@ enum Wifi {
 }
 
 enum Battery {
-    static func read() -> (percent: Int, plugged: Bool)? {
+    struct State: Equatable { let percent: Int, plugged: Bool }
+    static func read() -> State? {
         guard let blob = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
               let list = IOPSCopyPowerSourcesList(blob)?.takeRetainedValue() as? [CFTypeRef] else { return nil }
         for s in list {
             guard let d = IOPSGetPowerSourceDescription(blob, s)?.takeUnretainedValue() as? [String: Any],
                   d[kIOPSTypeKey] as? String == kIOPSInternalBatteryType,
                   let c = d[kIOPSCurrentCapacityKey] as? Int, let m = d[kIOPSMaxCapacityKey] as? Int, m > 0 else { continue }
-            return (c * 100 / m, d[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue)
+            return State(percent: c * 100 / m, plugged: d[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue)
         }
         return nil
     }

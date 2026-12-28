@@ -12,7 +12,7 @@ enum Style {
 }
 
 /// Sayı yerine renk: 0 sakin, 3 en yüksek. Sınırda gidip gelmesin diye inerken biraz pay bırakır.
-struct Level {
+struct Level: Equatable {
     let limits: [Double], slack: Double
     private(set) var value = 0
     init(_ limits: [Double], slack: Double) { self.limits = limits; self.slack = slack }
@@ -37,7 +37,7 @@ final class Model: ObservableObject {
     @Published var appIcon: NSImage?
     @Published var volume: Int?
     @Published var wifi = false
-    @Published var battery: (percent: Int, plugged: Bool)?
+    @Published var battery: Battery.State?
     @Published var time = ""
     private let cpuReader = CPU()
     private let clock: DateFormatter = { let f = DateFormatter(); f.dateFormat = "HH:mm"; return f }()
@@ -49,17 +49,32 @@ final class Model: ObservableObject {
     }
     func refreshApp() {
         guard let a = NSWorkspace.shared.frontmostApplication else { return }
-        appName = a.localizedName ?? ""; appIcon = a.icon
+        if a.localizedName != appName { appName = a.localizedName ?? ""; appIcon = a.icon }
     }
+    /// Saniyede bir çağrılır. Ucuz ve hızlı değişenler sık, pahalı olanlar seyrek okunur;
+    /// değişmeyen değer yazılmaz, çünkü her yazma bütün çubuğu yeniden çizdirir.
     func refreshStats() {
-        if let c = cpuReader.read().map(Double.init) {   // ani sıçramalar değil, son ~10 saniyenin gidişi
-            cpuSmooth = (cpuSmooth ?? c) * 0.85 + c * 0.15
-            cpu.update(cpuSmooth!)
+        defer { tick += 1 }
+        let show = Settings.shared.shows
+        set(\.time, clock.string(from: Date()))
+        if show(.volume) { set(\.volume, Sound.read()) }
+        if tick % 2 == 0, show(.cpu), let c = cpuReader.read().map(Double.init) {   // ani sıçramalar değil, son ~10 saniyenin gidişi
+            cpuSmooth = (cpuSmooth ?? c) * 0.72 + c * 0.28
+            var l = cpu; l.update(cpuSmooth!); set(\.cpu, l)
         }
-        heatReader.read { t in self.hasHeat = t != nil; if let t { self.heat.update(Double(t)) } }
-        volume = Sound.read(); wifi = Wifi.connected(); battery = Battery.read()
-        time = clock.string(from: Date())
+        if tick % 10 == 0 {
+            if show(.heat) { heatReader.read { t in
+                self.set(\.hasHeat, t != nil)
+                if let t { var l = self.heat; l.update(Double(t)); self.set(\.heat, l) }
+            } }
+            if show(.wifi) { set(\.wifi, Wifi.connected()) }
+            if show(.battery) { set(\.battery, Battery.read()) }
+        }
     }
+    /// Gizli bir kutucuk açılınca değerini beklemeden okut.
+    func readAllSoon() { tick = 0 }
+    private var tick = 0
+    private func set<T: Equatable>(_ k: ReferenceWritableKeyPath<Model, T>, _ v: T) { if self[keyPath: k] != v { self[keyPath: k] = v } }
     private var going = false
     func slide(to m: Mark) { going = false; withAnimation(.spring(response: 0.22, dampingFraction: 0.85)) { mark = m } }
     func go(to desk: Int, display: String) {
